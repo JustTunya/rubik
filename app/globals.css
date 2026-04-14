@@ -1,26 +1,78 @@
 @import "tailwindcss";
 
 :root {
+  --base-100: #f8f9fa;
+  --base-200: #e9ecef;
+  --base-300: #dee2e6;
+  --base-400: #ced4da;
+  --base-500: #adb5bd;
+  --base-600: #6c757d;
+  --base-700: #495057;
+  --base-800: #343a40;
+  --base-900: #212529;
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #1a1a1a;
+  --rubik-red: #C41E3A;
+  --rubik-orange: #FF5800;
+  --rubik-white: #FFFFFF;
+  --rubik-yellow: #FFD500;
+  --rubik-blue: #0051BA;
+  --rubik-green: #009E60;
+  --rubik-black: #111111;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-base-100: var(--base-100);
+  --color-base-200: var(--base-200);
+  --color-base-300: var(--base-300);
+  --color-base-400: var(--base-400);
+  --color-base-500: var(--base-500);
+  --color-base-600: var(--base-600);
+  --color-base-700: var(--base-700);
+  --color-base-800: var(--base-800);
+  --color-base-900: var(--base-900);
+  --color-rubik-red: var(--rubik-red);
+  --color-rubik-orange: var(--rubik-orange);
+  --color-rubik-white: var(--rubik-white);
+  --color-rubik-yellow: var(--rubik-yellow);
+  --color-rubik-blue: var(--rubik-blue);
+  --color-rubik-green: var(--rubik-green);
+  --color-rubik-black: var(--rubik-black);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  overflow: hidden;
+}
+
+/* Remove default focus outline for keyboard controls */
+*:focus-visible {
+  outline: 2px solid #0051ba;
+  outline-offset: 2px;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #ccc;
+  border-radius: 3px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

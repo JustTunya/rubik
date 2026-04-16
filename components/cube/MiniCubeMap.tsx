@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
 import * as THREE from "three";
 import { useCubeStore } from "@/store/useCubeStore";
 import gsap from "gsap";
@@ -21,10 +21,9 @@ export default function MiniCubeMap({
   const colors = useCubeColors();
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const clickTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const snapToFace = (pos: THREE.Vector3) => {
-    // Crucial: We animate the mainCamera passed from the root scene,
-    // not the local gizmo camera.
     const target = pos.clone().normalize().multiplyScalar(7);
     gsap.to(mainCamera.position, {
       x: target.x,
@@ -37,10 +36,27 @@ export default function MiniCubeMap({
   };
 
   const handleDoubleClick = (dir: [number, number, number]) => {
-    const front = dir;
-    let up: [number, number, number] = [0, 1, 0];
-    if (Math.abs(front[1]) > 0.9) up = [0, 0, -1];
-    setOrientation(front, up);
+    const nextFront = new THREE.Vector3(...dir);
+    const currentFront = new THREE.Vector3(...orientation.front);
+    const currentUp = new THREE.Vector3(...orientation.up);
+
+    let nextUp: THREE.Vector3;
+
+    if (Math.abs(nextFront.dot(currentUp)) < 0.1) {
+      nextUp = currentUp;
+    } else {
+      if (nextFront.dot(currentUp) > 0.9) {
+        nextUp = currentFront.clone().negate();
+      } else {
+        nextUp = currentFront.clone();
+      }
+    }
+
+    setOrientation(
+      [Math.round(nextFront.x), Math.round(nextFront.y), Math.round(nextFront.z)],
+      [Math.round(nextUp.x), Math.round(nextUp.y), Math.round(nextUp.z)],
+      true // QUIET: do not move camera position
+    );
   };
 
   const cubies = useMemo(() => {
@@ -84,10 +100,24 @@ export default function MiniCubeMap({
             }}
             onClick={(e) => {
               e.stopPropagation();
-              // detail 1 is single click, 2 is double
-              if (e.detail === 1) snapToFace(new THREE.Vector3(x, y, z));
-              if (e.detail === 2 && [x, y, z].filter(v => v === 0).length === 2) {
-                handleDoubleClick([x, y, z]);
+              const dir: [number, number, number] = [x, y, z];
+              
+              if (e.detail === 1) {
+                // Delay single-click behavior to see if it's a double-click
+                clickTimeoutRef.current = setTimeout(() => {
+                  snapToFace(new THREE.Vector3(...dir));
+                  clickTimeoutRef.current = null;
+                }, 200);
+              } else if (e.detail === 2) {
+                // Cancel single-click and do double-click behavior
+                if (clickTimeoutRef.current) {
+                  clearTimeout(clickTimeoutRef.current);
+                  clickTimeoutRef.current = null;
+                }
+                const isCenter = dir.filter(v => v === 0).length === 2;
+                if (isCenter) {
+                  handleDoubleClick(dir);
+                }
               }
             }}
           >

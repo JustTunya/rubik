@@ -169,7 +169,7 @@ export default function RubiksCube() {
   // During animation, the pivot ref handles the visual rotation,
   // and on completion the state is updated and cubies re-render at new positions.
   return (
-    <group scale={0.75}>
+    <group scale={0.6}>
       <group ref={cubeGroupRef}>
         {cubies.map((cubie) => (
           <group key={cubie.id} userData={{ cubieId: cubie.id }}>

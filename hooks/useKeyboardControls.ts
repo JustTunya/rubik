@@ -23,7 +23,7 @@ export function useKeyboardControls() {
       }
 
       const key = e.key.toUpperCase();
-      const validFaces: FaceKey[] = ["R", "L", "U", "D", "F", "B", "M", "E", "S"];
+      const validFaces: FaceKey[] = ["R", "L", "U", "D", "F", "B"];
 
       if (validFaces.includes(key as FaceKey)) {
         e.preventDefault();

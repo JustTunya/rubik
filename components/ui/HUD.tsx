@@ -12,9 +12,6 @@ const MOVE_KEYS = [
   { key: "D", label: "Down" },
   { key: "F", label: "Front" },
   { key: "B", label: "Back" },
-  { key: "M", label: "Middle" },
-  { key: "E", label: "Equator" },
-  { key: "S", label: "Standing" },
 ];
 
 const ROTATION_KEYS = [
@@ -64,8 +61,8 @@ export default function HUD() {
           whileTap={{ scale: 0.95 }}
           onClick={scramble}
           disabled={isScrambling}
-          className="bg-foreground text-background px-6 py-3 rounded-xl font-semibold text-sm 
-                     shadow-lg/10 hover:bg-base-900 transition-colors disabled:opacity-50
+          className="bg-base-900 text-background px-5 py-2.5 rounded-xl font-semibold text-sm 
+                     shadow-lg/10 hover:bg-base-800 transition-colors disabled:opacity-50
                      disabled:cursor-not-allowed cursor-pointer"
         >
           {isScrambling ? "Scrambling…" : "Scramble"}
@@ -75,8 +72,8 @@ export default function HUD() {
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           onClick={reset}
-          className="bg-base-100 text-foreground px-6 py-3 rounded-xl font-semibold text-sm 
-                     shadow-lg/10 border border-base-200 hover:bg-base-200 transition-colors cursor-pointer"
+          className="bg-base-100 text-foreground px-5 py-2.5 rounded-xl font-semibold text-sm 
+                     shadow-lg/10 hover:bg-base-200 transition-colors cursor-pointer"
         >
           Reset
         </motion.button>
@@ -115,12 +112,12 @@ export default function HUD() {
           initial={{ x: 40, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           transition={{ delay: 0.4, type: "spring", stiffness: 200 }}
-          className="bg-base-100/90 backdrop-blur-md rounded-xl p-4 shadow-lg/10 border border-base-200 pointer-events-auto h-64 flex flex-col"
+          className="bg-base-100 backdrop-blur-md rounded-xl p-4 shadow-lg/10 border border-base-200 pointer-events-auto flex flex-col"
         >
           <p className="text-[11px] uppercase tracking-widest text-base-500 mb-2 font-bold">
             Controls
           </p>
-          <div className="grid grid-cols-2 gap-x-2 gap-y-1 overflow-y-auto no-scrollbar">
+          <div className="grid grid-cols-2 gap-x-2 gap-y-1 overflow-y-auto no-scrollbar mb-6">
             {MOVE_KEYS.map(({ key, label }) => (
               <div key={key} className="flex items-center gap-2 text-xs">
                 <kbd className="bg-base-200 text-base-700 px-1 py-0.5 rounded text-[10px] font-mono font-bold min-w-5 text-center border border-base-200">
@@ -129,6 +126,9 @@ export default function HUD() {
                 <span className="text-base-600 text-[10px] tracking-wider truncate">{label}</span>
               </div>
             ))}
+
+            <div className="col-span-2 h-px w-full my-2 bg-base-200" />
+
             {ROTATION_KEYS.map(({ key, label }) => (
               <div key={key} className="flex items-center gap-2 text-xs">
                 <kbd className="bg-base-200 text-base-700 px-1 py-0.5 rounded text-[10px] font-mono font-bold min-w-5 text-center border border-base-200">
@@ -139,9 +139,9 @@ export default function HUD() {
             ))}
           </div>
           
-          <div className="mt-auto pt-3 border-t border-base-200">
-            <p className="text-[10px] text-base-600 tracking-wider leading-none">
-              <kbd className="bg-base-200 px-1 rounded text-[10px] border border-base-300">Shift</kbd> = CCW
+          <div className="mt-auto">
+            <p className="text-[10px] text-base-600 text-center tracking-wider leading-none">
+              Hold <kbd className="bg-base-200 text-base-700 font-semibold px-1 rounded border border-base-300">Shift</kbd> for counter-clockwise
             </p>
           </div>
         </motion.div>

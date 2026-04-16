@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import * as THREE from "three";
 
-export type FaceKey = "R" | "L" | "U" | "D" | "F" | "B" | "M" | "E" | "S";
+export type FaceKey = "R" | "L" | "U" | "D" | "F" | "B";
 
 export interface CubieState {
   id: string;
@@ -19,6 +19,13 @@ export interface FaceDefinition {
   filterAxis: 0 | 1 | 2;
   filterValue: number;
   clockwiseAngle: number;
+}
+
+export interface Orientation {
+  front: [number, number, number];
+  up: [number, number, number];
+  timestamp: number;
+  quiet?: boolean;
 }
 
 export interface CubeStore {
@@ -39,10 +46,7 @@ export interface CubeStore {
   history: string[];
 
 
-  orientation: {
-    front: [number, number, number];
-    up: [number, number, number];
-  };
+  orientation: Orientation;
 
   enqueueMove: (move: Move) => void;
   startAnimation: () => Move | null;
@@ -51,7 +55,7 @@ export interface CubeStore {
   reset: () => void;
   checkSolved: () => void;
   startTimer: () => void;
-  setOrientation: (front: [number, number, number], up: [number, number, number]) => void;
+  setOrientation: (front: [number, number, number], up: [number, number, number], quiet?: boolean) => void;
   rotateOrientation: (axis: "x" | "y" | "z") => void;
 }
 
@@ -93,25 +97,11 @@ export function getGlobalFaceDefFromVector(
 
 export function resolveMoveToGlobal(
   key: FaceKey,
-  orientation: { front: [number, number, number]; up: [number, number, number] }
+  orientation: Pick<Orientation, "front" | "up">
 ): FaceDefinition | null {
   const f = new THREE.Vector3(...orientation.front);
   const u = new THREE.Vector3(...orientation.up);
   const r = new THREE.Vector3().crossVectors(u, f); // Correct Right = Up x Front
-
-  // M follows L, E follows D, S follows F
-  if (key === "M") {
-    const lDef = resolveMoveToGlobal("L", orientation);
-    return lDef ? { ...lDef, filterValue: 0 } : null;
-  }
-  if (key === "E") {
-    const dDef = resolveMoveToGlobal("D", orientation);
-    return dDef ? { ...dDef, filterValue: 0 } : null;
-  }
-  if (key === "S") {
-    const fDef = resolveMoveToGlobal("F", orientation);
-    return fDef ? { ...fDef, filterValue: 0 } : null;
-  }
 
   let targetVec: THREE.Vector3;
   switch (key) {
@@ -131,16 +121,50 @@ function snapPosition(pos: [number, number, number]): [number, number, number] {
   return [Math.round(pos[0]), Math.round(pos[1]), Math.round(pos[2])];
 }
 
+function snapQuaternion(qArr: [number, number, number, number]): [number, number, number, number] {
+  const q = new THREE.Quaternion(...qArr);
+  const m = new THREE.Matrix4().makeRotationFromQuaternion(q);
+  const e = m.elements;
+  
+  // Snap columns 0, 1, 2 to basis vectors
+  for (let i = 0; i < 3; i++) {
+    const offset = i * 4;
+    const x = e[offset], y = e[offset + 1], z = e[offset + 2];
+    const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+    
+    if (ax > ay && ax > az) { e[offset] = x > 0 ? 1 : -1; e[offset+1] = 0; e[offset+2] = 0; }
+    else if (ay > ax && ay > az) { e[offset+1] = y > 0 ? 1 : -1; e[offset] = 0; e[offset+2] = 0; }
+    else { e[offset+2] = z > 0 ? 1 : -1; e[offset] = 0; e[offset+1] = 0; }
+  }
+  
+  const snappedQ = new THREE.Quaternion().setFromRotationMatrix(m);
+  return [snappedQ.x, snappedQ.y, snappedQ.z, snappedQ.w];
+}
+
 function isCubeSolved(cubies: CubieState[]): boolean {
-  const identityQuat = new THREE.Quaternion(0, 0, 0, 1);
-  const epsilon = 0.05;
   for (const cubie of cubies) {
     const [ix, iy, iz] = cubie.id.split("_").map(Number);
     const [px, py, pz] = cubie.position;
+    
+    // 1. Position must match
     if (Math.round(px) !== ix || Math.round(py) !== iy || Math.round(pz) !== iz) return false;
+
+    // 2. Stickers must point in original world directions.
+    // A piece has a sticker on face X if its original ix is non-zero.
     const q = new THREE.Quaternion(...cubie.quaternion);
-    const dot = q.dot(identityQuat);
-    if (Math.abs(Math.abs(dot) - 1) > epsilon) return false;
+    
+    if (ix !== 0) {
+      const v = new THREE.Vector3(ix, 0, 0).applyQuaternion(q);
+      if (Math.abs(Math.round(v.x) - ix) > 0.1 || Math.abs(Math.round(v.y)) > 0.1 || Math.abs(Math.round(v.z)) > 0.1) return false;
+    }
+    if (iy !== 0) {
+      const v = new THREE.Vector3(0, iy, 0).applyQuaternion(q);
+      if (Math.abs(Math.round(v.x)) > 0.1 || Math.abs(Math.round(v.y) - iy) > 0.1 || Math.abs(Math.round(v.z)) > 0.1) return false;
+    }
+    if (iz !== 0) {
+      const v = new THREE.Vector3(0, 0, iz).applyQuaternion(q);
+      if (Math.abs(Math.round(v.x)) > 0.1 || Math.abs(Math.round(v.y)) > 0.1 || Math.abs(Math.round(v.z) - iz) > 0.1) return false;
+    }
   }
   return true;
 }
@@ -205,12 +229,13 @@ export const useCubeStore = create<CubeStore>((set, get) => ({
   history: [],
 
 
-  orientation: {
-    front: [0, 0, 1], // Default Z+
-    up: [0, 1, 0],    // Default Y+
-  },
+    orientation: {
+      front: [0, 0, 1], // Default Z+
+      up: [0, 1, 0],    // Default Y+
+      timestamp: Date.now(),
+    },
 
-  setOrientation: (front, up) => set({ orientation: { front, up } }),
+  setOrientation: (front, up, quiet) => set({ orientation: { front, up, timestamp: Date.now(), quiet } }),
 
   rotateOrientation: (axis: "x" | "y" | "z") => {
     const { orientation } = get();
@@ -247,6 +272,7 @@ export const useCubeStore = create<CubeStore>((set, get) => ({
           Math.round(nextU.y),
           Math.round(nextU.z),
         ] as [number, number, number],
+        timestamp: Date.now(),
       },
     });
   },
@@ -269,7 +295,11 @@ export const useCubeStore = create<CubeStore>((set, get) => ({
   },
 
   finishAnimation: (updatedCubies: CubieState[]) => {
-    const snapped = updatedCubies.map((c) => ({ ...c, position: snapPosition(c.position) }));
+    const snapped = updatedCubies.map((c) => ({ 
+      ...c, 
+      position: snapPosition(c.position),
+      quaternion: snapQuaternion(c.quaternion)
+    }));
     const solved = isCubeSolved(snapped);
     const state = get();
     const isFinishedScrambling = state.isScrambling && state.moveQueue.length === 0;
@@ -320,7 +350,7 @@ export const useCubeStore = create<CubeStore>((set, get) => ({
       endTime: null,
       hasScrambled: false,
       history: [],
-      orientation: { front: [0, 0, 1], up: [0, 1, 0] }
+      orientation: { front: [0, 0, 1], up: [0, 1, 0], timestamp: Date.now() }
 
 
     });

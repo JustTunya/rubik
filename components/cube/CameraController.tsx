@@ -16,11 +16,13 @@ export default function CameraController() {
   const prevOrientationRef = useRef(orientation);
 
   useEffect(() => {
-    // Only animate if the orientation actually changed
+    // Only animate if the orientation actually changed and is not a "quiet" update
     if (
-      prevOrientationRef.current.front.join(",") === orientation.front.join(",") &&
-      prevOrientationRef.current.up.join(",") === orientation.up.join(",")
+      orientation.quiet ||
+      (prevOrientationRef.current.front.join(",") === orientation.front.join(",") &&
+       prevOrientationRef.current.up.join(",") === orientation.up.join(","))
     ) {
+      prevOrientationRef.current = orientation;
       return;
     }
 

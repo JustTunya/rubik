@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState, useRef } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import * as THREE from "three";
-import { useCubeStore } from "@/store/useCubeStore";
+import { useCubeStore, getOrientationMatrix, resolveMoveToGlobal } from "@/store/useCubeStore";
 import gsap from "gsap";
 import { useCubeColors } from "@/hooks/useCubeColors";
 
@@ -18,7 +18,49 @@ export default function MiniCubeMap({
 }) {
   const setOrientation = useCubeStore((s) => s.setOrientation);
   const orientation = useCubeStore((s) => s.orientation);
+  const cubiesState = useCubeStore((s) => s.cubies);
+  const currentMove = useCubeStore((s) => s.currentMove);
+  const isScrambling = useCubeStore((s) => s.isScrambling);
   const colors = useCubeColors();
+
+  const orientationMatrix = useMemo(() => getOrientationMatrix(cubiesState), [cubiesState]);
+  const groupQuat = useMemo(() => new THREE.Quaternion().setFromRotationMatrix(orientationMatrix), [orientationMatrix]);
+
+  const groupRef = useRef<THREE.Group>(null!);
+
+  useEffect(() => {
+    if (groupRef.current && !currentMove) {
+      groupRef.current.quaternion.copy(groupQuat);
+    }
+  }, [groupQuat, currentMove]);
+
+  useEffect(() => {
+    if (!currentMove || !groupRef.current) return;
+    
+    const faceDef = resolveMoveToGlobal(currentMove.face, orientation);
+    if (!faceDef || !faceDef.isWholeCube) return;
+
+    const angle = currentMove.clockwise ? faceDef.clockwiseAngle : -faceDef.clockwiseAngle;
+    const targetQuat = new THREE.Quaternion().setFromAxisAngle(faceDef.axis, angle);
+    
+    const startQuat = groupRef.current.quaternion.clone();
+    const finalQuat = new THREE.Quaternion().multiplyQuaternions(targetQuat, startQuat).normalize();
+
+    const duration = isScrambling ? 0.08 : 0.22;
+    const proxy = { t: 0 };
+
+    gsap.to(proxy, {
+      t: 1,
+      duration,
+      ease: isScrambling ? "none" : "power2.out",
+      onUpdate: () => {
+        groupRef.current.quaternion.slerpQuaternions(startQuat, finalQuat, proxy.t);
+      },
+      onComplete: () => {
+        groupRef.current.quaternion.copy(finalQuat);
+      }
+    });
+  }, [currentMove, orientation, isScrambling]);
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const clickTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -72,13 +114,9 @@ export default function MiniCubeMap({
     return result;
   }, []);
 
-  const isFrontCenter = (x: number, y: number, z: number) => {
-    const [fx, fy, fz] = orientation.front;
-    return Math.abs(x - fx) < 0.1 && Math.abs(y - fy) < 0.1 && Math.abs(z - fz) < 0.1;
-  };
-
   return (
-    <group scale={22}>
+    <>
+      <group scale={22} ref={groupRef}>
       {cubies.map(({ x, y, z }) => {
         const id = `${x}${y}${z}`;
         const isHovered = hoveredId === id;
@@ -100,12 +138,18 @@ export default function MiniCubeMap({
             }}
             onClick={(e) => {
               e.stopPropagation();
-              const dir: [number, number, number] = [x, y, z];
+              const localDir = new THREE.Vector3(x, y, z);
+              const worldDir = localDir.clone().applyMatrix4(orientationMatrix);
+              const worldDirArr: [number, number, number] = [
+                Math.round(worldDir.x),
+                Math.round(worldDir.y),
+                Math.round(worldDir.z)
+              ];
               
               if (e.detail === 1) {
                 // Delay single-click behavior to see if it's a double-click
                 clickTimeoutRef.current = setTimeout(() => {
-                  snapToFace(new THREE.Vector3(...dir));
+                  snapToFace(worldDir);
                   clickTimeoutRef.current = null;
                 }, 200);
               } else if (e.detail === 2) {
@@ -114,9 +158,9 @@ export default function MiniCubeMap({
                   clearTimeout(clickTimeoutRef.current);
                   clickTimeoutRef.current = null;
                 }
-                const isCenter = dir.filter(v => v === 0).length === 2;
+                const isCenter = worldDirArr.filter(v => v === 0).length === 2;
                 if (isCenter) {
-                  handleDoubleClick(dir);
+                  handleDoubleClick(worldDirArr);
                 }
               }
             }}
@@ -131,22 +175,30 @@ export default function MiniCubeMap({
             {z === 1 && <Sticker position={[0, 0, 0.465]} rotation={[0, 0, 0]} color={colors.front} opacity={pieceOpacity} />}
             {z === -1 && <Sticker position={[0, 0, -0.465]} rotation={[0, Math.PI, 0]} color={colors.back} opacity={pieceOpacity} />}
 
-            {isFrontCenter(x, y, z) && (
-              <group position={[x * 0.47, y * 0.47, z * 0.47]}>
-                 <mesh rotation={[
-                     x !== 0 ? 0 : (y !== 0 ? Math.PI/2 : 0),
-                     y !== 0 ? 0 : (x !== 0 ? Math.PI/2 : 0),
-                     0
-                   ]}>
-                   <ringGeometry args={[0.2, 0.35, 16]} />
-                   <meshBasicMaterial color="white" transparent opacity={pieceOpacity} side={THREE.DoubleSide} />
-                 </mesh>
-              </group>
-            )}
           </mesh>
         );
       })}
-    </group>
+      </group>
+
+      <group scale={22}>
+        <group 
+          position={[
+            orientation.front[0] * 1.475,
+            orientation.front[1] * 1.475,
+            orientation.front[2] * 1.475
+          ]}
+          quaternion={new THREE.Quaternion().setFromUnitVectors(
+            new THREE.Vector3(0, 0, 1),
+            new THREE.Vector3(...orientation.front)
+          )}
+        >
+          <mesh>
+            <ringGeometry args={[0.2, 0.35, 16]} />
+            <meshBasicMaterial color="white" transparent opacity={opacity} side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      </group>
+    </>
   );
 }
 

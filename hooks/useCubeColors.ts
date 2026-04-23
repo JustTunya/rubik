@@ -10,7 +10,7 @@ export function useCubeColors() {
     down: "#FFD500",
     front: "#0051BA",
     back: "#009E60",
-    black: "#111111",
+    black: "#222222",
   });
 
   useEffect(() => {
@@ -30,7 +30,7 @@ export function useCubeColors() {
         down: getVar("--rubik-yellow", "#FFD500"),
         front: getVar("--rubik-blue", "#0051BA"),
         back: getVar("--rubik-green", "#009E60"),
-        black: getVar("--rubik-black", "#111111"),
+        black: getVar("--rubik-black", "#222222"),
       });
     };
 

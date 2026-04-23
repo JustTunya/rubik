@@ -23,18 +23,12 @@ export function useKeyboardControls() {
       }
 
       const key = e.key.toUpperCase();
-      const validFaces: FaceKey[] = ["R", "L", "U", "D", "F", "B"];
+      const validFaces: FaceKey[] = ["R", "L", "U", "D", "F", "B", "X", "Y", "Z"];
 
       if (validFaces.includes(key as FaceKey)) {
         e.preventDefault();
         const clockwise = !e.shiftKey; // Shift = counter-clockwise (prime)
         enqueueMove({ face: key as FaceKey, clockwise });
-      } else if (key === "X" || key === "Y" || key === "Z") {
-        e.preventDefault();
-        // Shift + X/Y/Z could be counter-rotation, but for now we'll do 90 deg steps.
-        // We'll call rotateOrientation multiple times for simplicity if needed, 
-        // or just accept only positive 90 deg for now.
-        useCubeStore.getState().rotateOrientation(key.toLowerCase() as "x" | "y" | "z");
       }
     };
 

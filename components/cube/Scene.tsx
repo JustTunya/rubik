@@ -17,27 +17,26 @@ export default function Scene() {
       style={{ width: "100%", height: "100%" }}
       gl={{ antialias: true, alpha: true }}
       onCreated={({ gl }) => {
-        gl.setClearColor("#f5f5f5");
+        gl.setClearColor("#f3f3f3");
         gl.toneMapping = 0; // NoToneMapping
       }}
     >
       {/* Ambient fill light */}
-      <ambientLight intensity={0.8} />
+      <ambientLight intensity={6} />
 
       {/* Key light */}
       <directionalLight
         position={[10, 15, 10]}
-        intensity={1.2}
+        intensity={2}
+        color={"#fdf8e1"}
       />
 
       {/* Fill light */}
       <directionalLight
         position={[-10, 10, -10]}
-        intensity={0.6}
+        intensity={0.1}
+        color={"#fdf8e1"}
       />
-
-      {/* Warm accent */}
-      <pointLight position={[0, -10, 5]} intensity={0.5} color="#fff4e0" />
 
       <RubiksCube />
       <CameraController />

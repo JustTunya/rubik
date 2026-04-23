@@ -2,6 +2,7 @@
 
 import { useRef, useMemo } from "react";
 import * as THREE from "three";
+import { RoundedBox } from "@react-three/drei";
 
 interface CubieProps {
   id: string;
@@ -17,6 +18,22 @@ interface CubieProps {
     black: string;
   };
 }
+
+/**
+ * Shared sticker shape with rounded corners.
+ */
+const STICKER_SIZE = 0.85;
+const STICKER_RADIUS = 0.1;
+const stickerShape = new THREE.Shape();
+stickerShape.moveTo(-STICKER_SIZE / 2 + STICKER_RADIUS, -STICKER_SIZE / 2);
+stickerShape.lineTo(STICKER_SIZE / 2 - STICKER_RADIUS, -STICKER_SIZE / 2);
+stickerShape.quadraticCurveTo(STICKER_SIZE / 2, -STICKER_SIZE / 2, STICKER_SIZE / 2, -STICKER_SIZE / 2 + STICKER_RADIUS);
+stickerShape.lineTo(STICKER_SIZE / 2, STICKER_SIZE / 2 - STICKER_RADIUS);
+stickerShape.quadraticCurveTo(STICKER_SIZE / 2, STICKER_SIZE / 2, STICKER_SIZE / 2 - STICKER_RADIUS, STICKER_SIZE / 2);
+stickerShape.lineTo(-STICKER_SIZE / 2 + STICKER_RADIUS, STICKER_SIZE / 2);
+stickerShape.quadraticCurveTo(-STICKER_SIZE / 2, STICKER_SIZE / 2, -STICKER_SIZE / 2, STICKER_SIZE / 2 - STICKER_RADIUS);
+stickerShape.lineTo(-STICKER_SIZE / 2, -STICKER_SIZE / 2 + STICKER_RADIUS);
+stickerShape.quadraticCurveTo(-STICKER_SIZE / 2, -STICKER_SIZE / 2, -STICKER_SIZE / 2 + STICKER_RADIUS, -STICKER_SIZE / 2);
 
 /**
  * A single Rubik's Cube piece (cubie).
@@ -97,10 +114,17 @@ export default function Cubie({ id, position, quaternion, colors }: CubieProps) 
       quaternion={q}
     >
       {/* Black cube body */}
-      <mesh>
-        <boxGeometry args={[0.95, 0.95, 0.95]} />
-        <meshStandardMaterial color={colors.black} roughness={0.4} metalness={0.05} />
-      </mesh>
+      <RoundedBox 
+        args={[0.99, 0.99, 0.99]} 
+        radius={0.05} 
+        smoothness={10}
+      >
+        <meshStandardMaterial 
+          color={colors.black} 
+          roughness={0.3} 
+          metalness={0.9} 
+        />
+      </RoundedBox>
 
       {/* Colored sticker planes */}
       {stickers.map((sticker, i) => (
@@ -109,13 +133,13 @@ export default function Cubie({ id, position, quaternion, colors }: CubieProps) 
           position={sticker.offset}
           rotation={sticker.rotation}
         >
-          <planeGeometry args={[0.85, 0.85]} />
+          <shapeGeometry args={[stickerShape]} />
           <meshStandardMaterial
             color={sticker.color}
-            roughness={0.4}
-            metalness={0.2}
+            roughness={0.2}
+            metalness={0.7}
             emissive={sticker.color}
-            emissiveIntensity={0.2}
+            emissiveIntensity={0.03}
             side={THREE.FrontSide}
           />
         </mesh>

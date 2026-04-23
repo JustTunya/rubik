@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import * as THREE from "three";
 
-export type FaceKey = "R" | "L" | "U" | "D" | "F" | "B";
+export type FaceKey = "R" | "L" | "U" | "D" | "F" | "B" | "X" | "Y" | "Z";
 
 export interface CubieState {
   id: string;
@@ -19,6 +19,7 @@ export interface FaceDefinition {
   filterAxis: 0 | 1 | 2;
   filterValue: number;
   clockwiseAngle: number;
+  isWholeCube?: boolean;
 }
 
 export interface Orientation {
@@ -104,6 +105,7 @@ export function resolveMoveToGlobal(
   const r = new THREE.Vector3().crossVectors(u, f); // Correct Right = Up x Front
 
   let targetVec: THREE.Vector3;
+  let isWholeCube = false;
   switch (key) {
     case "F": targetVec = f.clone(); break;
     case "B": targetVec = f.clone().negate(); break;
@@ -111,10 +113,15 @@ export function resolveMoveToGlobal(
     case "D": targetVec = u.clone().negate(); break;
     case "R": targetVec = r.clone(); break;
     case "L": targetVec = r.clone().negate(); break;
+    case "X": targetVec = r.clone(); isWholeCube = true; break;
+    case "Y": targetVec = u.clone(); isWholeCube = true; break;
+    case "Z": targetVec = f.clone(); isWholeCube = true; break;
     default: return null;
   }
 
-  return getGlobalFaceDefFromVector([targetVec.x, targetVec.y, targetVec.z]);
+  const def = getGlobalFaceDefFromVector([targetVec.x, targetVec.y, targetVec.z]);
+  if (def && isWholeCube) def.isWholeCube = true;
+  return def;
 }
 
 function snapPosition(pos: [number, number, number]): [number, number, number] {
@@ -141,17 +148,36 @@ function snapQuaternion(qArr: [number, number, number, number]): [number, number
   return [snappedQ.x, snappedQ.y, snappedQ.z, snappedQ.w];
 }
 
+export function getOrientationMatrix(cubies: CubieState[]): THREE.Matrix4 {
+  const cx = cubies.find((c) => c.id === "1_0_0")?.position || [1, 0, 0];
+  const cy = cubies.find((c) => c.id === "0_1_0")?.position || [0, 1, 0];
+  const cz = cubies.find((c) => c.id === "0_0_1")?.position || [0, 0, 1];
+
+  const m = new THREE.Matrix4();
+  m.makeBasis(
+    new THREE.Vector3(...cx),
+    new THREE.Vector3(...cy),
+    new THREE.Vector3(...cz)
+  );
+  return m;
+}
+
 function isCubeSolved(cubies: CubieState[]): boolean {
+  const m = getOrientationMatrix(cubies);
+  const mInv = m.clone().transpose();
+  const qInv = new THREE.Quaternion().setFromRotationMatrix(mInv);
+
   for (const cubie of cubies) {
     const [ix, iy, iz] = cubie.id.split("_").map(Number);
-    const [px, py, pz] = cubie.position;
+    
+    const p = new THREE.Vector3(...cubie.position).applyMatrix4(mInv);
+    const px = Math.round(p.x), py = Math.round(p.y), pz = Math.round(p.z);
     
     // 1. Position must match
-    if (Math.round(px) !== ix || Math.round(py) !== iy || Math.round(pz) !== iz) return false;
+    if (px !== ix || py !== iy || pz !== iz) return false;
 
     // 2. Stickers must point in original world directions.
-    // A piece has a sticker on face X if its original ix is non-zero.
-    const q = new THREE.Quaternion(...cubie.quaternion);
+    const q = new THREE.Quaternion(...cubie.quaternion).premultiply(qInv);
     
     if (ix !== 0) {
       const v = new THREE.Vector3(ix, 0, 0).applyQuaternion(q);

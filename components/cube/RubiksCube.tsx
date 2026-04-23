@@ -36,9 +36,11 @@ export default function RubiksCube() {
 
       const { filterAxis, filterValue } = faceDef;
       
-      const faceCubies = state.cubies.filter(
-        (c) => Math.round(c.position[filterAxis]) === filterValue
-      );
+      const faceCubies = faceDef.isWholeCube
+        ? state.cubies
+        : state.cubies.filter(
+            (c) => Math.round(c.position[filterAxis]) === filterValue
+          );
       const faceCubieIds = new Set(faceCubies.map((c) => c.id));
 
       const pivot = pivotRef.current;
